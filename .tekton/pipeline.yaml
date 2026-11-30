@@ -5,3 +5,16 @@ metadata:
 spec:
   workspaces:
     - name: shared-workspace
+
+  tasks:
+    - name: clone
+      taskRef:
+        name: git-clone
+      params:
+        - name: url
+          value: https://github.com/CSCI-GA-2820-FA26-003/products.git
+        - name: revision
+          value: master
+      workspaces:
+        - name: output
+          workspace: shared-workspace
