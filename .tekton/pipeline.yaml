@@ -1,10 +1,20 @@
+
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
   name: products-cd
 spec:
+  params:
+    - name: GIT_REPO
+      type: string
+      default: https://github.com/CSCI-GA-2820-FA26-003/products.git
+    - name: GIT_REF
+      type: string
+      default: master
+
   workspaces:
     - name: shared-workspace
+<<<<<<< HEAD
   tasks:
     - name: lint
       runAfter:
@@ -14,3 +24,18 @@ spec:
       workspaces:
         - name: source
           workspace: shared-workspace
+=======
+
+  tasks:
+    - name: clone
+      taskRef:
+        name: git-clone
+      params:
+        - name: url
+          value: $(params.GIT_REPO)
+        - name: revision
+          value: $(params.GIT_REF)
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+>>>>>>> origin/master
