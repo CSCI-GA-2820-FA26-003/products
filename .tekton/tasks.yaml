@@ -1,0 +1,71 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: pytest-env
+  labels:
+    app.kubernetes.io/version: "0.1"
+  annotations:
+    tekton.dev/categories: Testing
+    tekton.dev/pipelines.minVersion: "0.17.0"
+    tekton.dev/tags: python, pytest
+    tekton.dev/displayName: "pytest unit tests"
+    tekton.dev/platforms: "linux/amd64,linux/s390x,linux/ppc64le"
+spec:
+  description: >-
+    Runs the project's pytest suite after installing dependencies from a
+    Pipfile, poetry.lock, or requirements.txt. Reads the PostgreSQL test
+    database URI from a Kubernetes Secret.
+  workspaces:
+    - name: source
+  params:
+    - name: pytest-args
+      description: Arguments to pass to the pytest command.
+      type: array
+      default: []
+    - name: secret-name
+      description: Kubernetes Secret containing the test database URI.
+      type: string
+      default: products-test-db-secret
+    - name: secret-key
+      description: Secret key containing the test database URI.
+      type: string
+      default: DATABASE_URI
+  steps:
+    - name: pytest
+      image: quay.io/rofrano/python:3.12-slim
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: DATABASE_URI
+          valueFrom:
+            secretKeyRef:
+              name: $(params.secret-name)
+              key: $(params.secret-key)
+      script: |
+        #!/bin/bash
+        set -e
+        export PATH=$PATH:$HOME/.local/bin
+
+        echo "***** Installing dependencies *****"
+        if [ -e "poetry.lock" ]; then
+          echo "Found poetry.lock file: using poetry ..."
+          python -m pip install --upgrade pip poetry
+          poetry config virtualenvs.create false
+          poetry install
+        elif [ -e "Pipfile" ]; then
+          echo "Found Pipfile file: using pipenv ..."
+          python -m pip install --upgrade pip pipenv
+          pipenv install --system --dev
+        elif [ -e "requirements.txt" ]; then
+          echo "Found requirements.txt file: using pip ..."
+          python -m pip install --user -r requirements.txt
+        fi
+        
+        # Make sure pytest is installed
+        python -m pip install pytest
+
+        echo "***** Running unit tests *****"
+        export RETRY_COUNT=1
+        pytest --version
+        pytest "$@"
+      args:
+        - "$(params.pytest-args[*])"
