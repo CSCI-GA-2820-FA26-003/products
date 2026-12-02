@@ -5,3 +5,12 @@ metadata:
 spec:
   workspaces:
     - name: shared-workspace
+  tasks:
+    - name: lint
+      runAfter:
+        - clone
+      taskRef:
+        name: lint
+      workspaces:
+        - name: source
+          workspace: shared-workspace
