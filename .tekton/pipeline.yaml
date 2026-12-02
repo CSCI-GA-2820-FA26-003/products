@@ -3,5 +3,28 @@ kind: Pipeline
 metadata:
   name: products-cd
 spec:
+  params:
+    - name: APP_NAME
+      type: string
+    - name: IMAGE_NAME
+      type: string
+    - name: GIT_REPO
+      type: string
+    - name: GIT_REF
+      type: string
   workspaces:
     - name: shared-workspace
+  tasks:
+    # clone (#77), lint (#78), pytest (#79), build (#80)
+    - name: deploy
+      runAfter: ["build"]
+      taskRef:
+        name: deploy-image
+      params:
+        - name: image-name
+          value: $(params.IMAGE_NAME)
+        - name: app-name
+          value: $(params.APP_NAME)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
