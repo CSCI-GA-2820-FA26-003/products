@@ -14,17 +14,6 @@ spec:
 
   workspaces:
     - name: shared-workspace
-<<<<<<< HEAD
-  tasks:
-    - name: lint
-      runAfter:
-        - clone
-      taskRef:
-        name: lint
-      workspaces:
-        - name: source
-          workspace: shared-workspace
-=======
 
   tasks:
     - name: clone
@@ -38,4 +27,12 @@ spec:
       workspaces:
         - name: output
           workspace: shared-workspace
->>>>>>> origin/master
+
+    - name: lint
+      runAfter:
+        - clone
+      taskRef:
+        name: lint
+      workspaces:
+        - name: source
+          workspace: shared-workspace
