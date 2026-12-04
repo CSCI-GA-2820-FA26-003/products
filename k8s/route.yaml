@@ -1,0 +1,11 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: products
+spec:
+  to:
+    kind: Service
+    name: products
+    weight: 100
+  port:
+    targetPort: 8080
