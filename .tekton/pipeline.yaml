@@ -1,4 +1,3 @@
-
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
@@ -7,33 +6,15 @@ spec:
   params:
     - name: APP_NAME
       type: string
-    - name: IMAGE_NAME
-      type: string
-    - name: GIT_REPO
-      type: string
-    - name: GIT_REF
-      type: string
-  workspaces:
-    - name: shared-workspace
-  tasks:
-    # clone (#77), lint (#78), pytest (#79), build (#80)
-    - name: deploy
-      runAfter: ["build"]
-      taskRef:
-        name: deploy-image
-      params:
-        - name: image-name
-          value: $(params.IMAGE_NAME)
-        - name: app-name
-          value: $(params.APP_NAME)
-      workspaces:
-        - name: source
+      default: products
     - name: GIT_REPO
       type: string
       default: https://github.com/CSCI-GA-2820-FA26-003/products.git
     - name: GIT_REF
       type: string
       default: master
+    - name: IMAGE_NAME
+      type: string
 
   workspaces:
     - name: shared-workspace
@@ -41,11 +22,18 @@ spec:
   tasks:
     - name: clone
       taskRef:
-        name: git-clone
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
       params:
-        - name: url
+        - name: URL
           value: $(params.GIT_REPO)
-        - name: revision
+        - name: REVISION
           value: $(params.GIT_REF)
       workspaces:
         - name: output
@@ -56,6 +44,49 @@ spec:
         - clone
       taskRef:
         name: lint
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: test
+      runAfter:
+        - clone
+      taskRef:
+        name: pytest-env
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: build
+      runAfter:
+        - lint
+        - test
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE_NAME)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: deploy
+      runAfter:
+        - build
+      taskRef:
+        name: deploy-image
+      params:
+        - name: image-name
+          value: $(params.IMAGE_NAME)
+        - name: app-name
+          value: $(params.APP_NAME)
       workspaces:
         - name: source
           workspace: shared-workspace
