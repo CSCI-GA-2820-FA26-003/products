@@ -101,6 +101,9 @@ spec:
       description: The directory in source that contains the k8s manifests.
       type: string
       default: "k8s"
+  results:
+    - name: base-url
+      description: The HTTP or HTTPS URL of the deployed OpenShift Route.
   steps:
     - name: deploy
       image: quay.io/openshift/origin-cli:latest
@@ -124,6 +127,19 @@ spec:
 
         echo "***** Waiting for rollout *****"
         oc rollout status deployment/$(params.app-name) --timeout=5m
+
+        ROUTE_HOST=`oc get route "$(params.app-name)" -o jsonpath='{.spec.host}'`
+        ROUTE_TLS_TERMINATION=`oc get route "$(params.app-name)" -o jsonpath='{.spec.tls.termination}'`
+        if [ -z "$ROUTE_HOST" ]; then
+          echo "OpenShift Route $(params.app-name) has no host."
+          exit 1
+        fi
+
+        ROUTE_SCHEME=http
+        if [ -n "$ROUTE_TLS_TERMINATION" ]; then
+          ROUTE_SCHEME=https
+        fi
+        printf '%s://%s' "$ROUTE_SCHEME" "$ROUTE_HOST" > "$(results.base-url.path)"
 
 ---
 apiVersion: tekton.dev/v1
@@ -149,3 +165,50 @@ spec:
 
         flake8 service tests --count --max-complexity=10 --max-line-length=127 --statistics
         pylint service tests --max-line-length=127
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: behave-e2e
+  labels:
+    app.kubernetes.io/version: "0.1"
+  annotations:
+    tekton.dev/categories: Testing
+    tekton.dev/tags: python, bdd, behave
+    tekton.dev/displayName: "Behave browser tests"
+    tekton.dev/platforms: "linux/amd64"
+spec:
+  description: >-
+    Runs the Behave browser scenarios against the deployed OpenShift Route
+    using headless Chrome.
+  workspaces:
+    - name: source
+  params:
+    - name: BASE_URL
+      description: The HTTP or HTTPS URL of the deployed OpenShift Route.
+      type: string
+    - name: WAIT_SECONDS
+      description: Selenium wait duration in seconds.
+      type: string
+      default: "90"
+  steps:
+    - name: behave
+      image: quay.io/rofrano/pipeline-selenium:sp26
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: BASE_URL
+          value: $(params.BASE_URL)
+        - name: DRIVER
+          value: chrome
+        - name: WAIT_SECONDS
+          value: $(params.WAIT_SECONDS)
+      script: |
+        #!/bin/bash
+        set -e
+        export PATH="$PATH:$HOME/.local/bin"
+
+        python -m pip install -U pip pipenv
+        pipenv install --system --dev
+
+        behave

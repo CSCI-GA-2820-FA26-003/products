@@ -15,6 +15,9 @@ spec:
       default: master
     - name: IMAGE_NAME
       type: string
+    - name: WAIT_SECONDS
+      type: string
+      default: "90"
 
   workspaces:
     - name: shared-workspace
@@ -87,6 +90,20 @@ spec:
           value: $(params.IMAGE_NAME)
         - name: app-name
           value: $(params.APP_NAME)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: bdd
+      runAfter:
+        - deploy
+      taskRef:
+        name: behave-e2e
+      params:
+        - name: BASE_URL
+          value: $(tasks.deploy.results.base-url)
+        - name: WAIT_SECONDS
+          value: $(params.WAIT_SECONDS)
       workspaces:
         - name: source
           workspace: shared-workspace
