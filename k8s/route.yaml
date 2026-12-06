@@ -3,6 +3,9 @@ kind: Route
 metadata:
   name: products
 spec:
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
   to:
     kind: Service
     name: products
