@@ -79,6 +79,10 @@ deploy: ## Deploy the service on local Kubernetes
 	kubectl apply -f k8s/postgres/service.yaml -f k8s/postgres/statefulset.yaml
 	@for file in k8s/*.yaml; do \
 		[ -f "$$file" ] || continue; \
+		if [ "$$file" = "k8s/route.yaml" ]; then \
+			echo "Skipping OpenShift-only $$file on the local cluster"; \
+			continue; \
+		fi; \
 		kubectl apply -f "$$file" || exit 1; \
 	done
 ############################################################
