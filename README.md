@@ -153,6 +153,50 @@ tests/                  - test cases package
 ├── test_models.py      - test suite for the Product model
 └── test_routes.py      - test suite for the REST API routes
 ```
+## Continuous Delivery Webhook
+
+The team cluster owner manages the OpenShift deployment and GitHub webhook.
+Repository admin access is required to configure the webhook.
+
+### Configure the Webhook
+
+1. Ensure the pipeline, tasks, shared PVC, and Tekton trigger resources are
+   installed in the target OpenShift namespace.
+2. Find the Route pointing to the EventListener service `el-cd-listener`:
+
+   ```bash
+   oc get routes -n <namespace>
+   ```
+
+3. Copy the EventListener Route URL, including its HTTP or HTTPS scheme.
+   Use this as the webhook Payload URL. This is separate from the Products
+   application Route used by BDD tests.
+4. In the GitHub repository, open **Settings → Webhooks → Add webhook**.
+5. Set **Payload URL** to the EventListener Route URL and **Content type**
+   to `application/json`.
+6. Set the webhook secret to match the secret used by the EventListener's
+   GitHub interceptor. Keep the secret value out of the repository.
+7. Select **Just the push event** and enable **Active**.
+8. Ensure the Tekton trigger filters pushes to `refs/heads/master`.
+   GitHub's push-event selection alone does not filter branches.
+
+### Verify the Webhook
+
+Merge a pull request into `master` to generate a push event.
+
+- In GitHub **Settings → Webhooks → Recent Deliveries**, open the matching
+  push delivery and record its response status and body.
+- In OpenShift **Pipelines → PipelineRuns**, confirm that the event created
+  a new run for the corresponding commit.
+- Confirm that clone, lint, test, build, deploy, and BDD all succeed.
+- Attach the delivery response and PipelineRun screenshots to issue #84.
+
+### Sandbox Recovery
+
+The Developer Sandbox may idle the EventListener or PostgreSQL pods.
+If delivery or pipeline execution fails, the cluster owner should restore
+the affected workloads and confirm they are ready. Then use **Redeliver**
+on the failed GitHub delivery and check the new PipelineRun.
 
 ## License
 
