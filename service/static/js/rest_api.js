@@ -26,6 +26,16 @@ $(function () {
         $("#flash_message").empty();
         $("#flash_message").append(message);
     }
+
+    // ****************************************
+    // Clear the form
+    // ****************************************
+
+    $("#clear-btn").click(function () {
+        $("#product_id").val("");
+        $("#flash_message").empty();
+        clear_form_data();
+    });
     // ****************************************
     // Create a Product
     // ****************************************
